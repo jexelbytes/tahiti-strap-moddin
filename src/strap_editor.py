@@ -20,7 +20,9 @@ Uso
 ---
     python strap_editor.py                 # busca .rom en la carpeta actual
     python strap_editor.py Tahiti.rom
-    python strap_editor.py --help
+    python strap_editor.py --help          # ayuda en ingles (por defecto)
+    python strap_editor.py --es            # ayuda en espanol
+    python strap_editor.py --help --es     # ayuda en espanol
 
 Aviso
 -----
@@ -812,6 +814,128 @@ def pick_rom(initial: str | None) -> Path | None:
     return path if path.is_file() else None
 
 
+HELP_TEXT_EN = """
+MEMORY STRAP EDITOR - AMD AtomBIOS (Tahiti / R9 280X)
+=====================================================
+
+WHAT IT IS
+  A console tool to read and modify the memory straps (VRAM timings)
+  of an AMD VBIOS that uses AtomBIOS tables. It is aimed at the Radeon
+  R9 280X (Tahiti GPU), but the parser is generic and can read other
+  compatible AMD VBIOS files.
+
+WHAT IT IS FOR
+  - Automatically detects the memory straps inside the ROM.
+  - Shows each strap with its clock and its 48 bytes in hexadecimal.
+  - Lets you edit the timings (tCL, tRFC, tRC, tFAW, ...) in a
+    navigable, BIOS-like panel.
+  - Saves a copy of the ROM and recalculates the 8-bit PCI checksum.
+
+USAGE
+  StrapEditor [ROM]
+
+  StrapEditor Tahiti.rom    Open that ROM directly.
+  StrapEditor               Look for .rom/.bin files in the current
+                            folder and let you choose one.
+  StrapEditor --es          Show this help in Spanish.
+
+  Inside the editor:
+    Up/Down arrows          Move between fields.
+    Left/Right arrows       Decrease/increase the value by 1.
+    Enter or 0-9            Type a value.
+    S                       Save the ROM.
+    X                       Show the strap bytes.
+    R                       Edit a full dword.
+    B or Esc                Go back.
+
+DISCLAIMER
+  THIS TOOL MODIFIES THE FIRMWARE (VBIOS) OF YOUR GRAPHICS CARD.
+  USE IT AT YOUR OWN RISK.
+
+  An incorrect, corrupt or incompatible VBIOS can:
+    - Prevent the system from booting or displaying an image.
+    - Brick the graphics card.
+    - Permanently damage the hardware.
+    - Void the manufacturer's warranty.
+
+  Before flashing a modified VBIOS, make sure you have:
+    - A copy of the original ROM.
+    - A recovery method (integrated graphics, a second GPU or a
+      hardware BIOS programmer).
+
+  This application only recalculates the 8-bit PCI checksum (offset
+  0x21). It does NOT recalculate the 32-bit CRC or the UEFI integrity
+  hash, so a modification may fail validation on some systems.
+
+  The author is not responsible for any damage, data loss or issue
+  caused by the use of this tool. If you do not understand what you
+  are doing, do not use it.
+"""
+
+HELP_TEXT_ES = """
+EDITOR DE STRAPS DE MEMORIA - AMD AtomBIOS (Tahiti / R9 280X)
+================================================================
+
+QUE ES
+  Herramienta de consola para leer y modificar las straps de memoria
+  (temporizaciones de la VRAM) de una vBIOS AMD con tablas AtomBIOS.
+  Esta pensada para la Radeon R9 280X (GPU Tahiti), aunque el parser es
+  generico y puede leer otras vBIOS AMD compatibles.
+
+PARA QUE SIRVE
+  - Detecta automaticamente las straps dentro del ROM.
+  - Muestra cada strap con su reloj y sus 48 bytes en hexadecimal.
+  - Permite editar los tiempos (tCL, tRFC, tRC, tFAW, ...) de forma
+    navegable, como en una BIOS.
+  - Guarda una copia del ROM recalculando el checksum PCI de 8 bits.
+
+USO
+  StrapEditor [ROM]
+
+  StrapEditor Tahiti.rom    Abre directamente ese ROM.
+  StrapEditor               Busca archivos .rom/.bin en la carpeta actual
+                            y te deja elegir.
+  StrapEditor --es          Muestra esta ayuda en espanol.
+
+  Dentro del editor:
+    Flechas arriba/abajo    Moverte por los campos.
+    Izquierda/derecha       Bajar/subir el valor en 1.
+    Enter o 0-9             Escribir un valor.
+    S                       Guardar el ROM.
+    X                       Ver los bytes de la strap.
+    R                       Editar un dword completo.
+    B o Esc                 Volver.
+
+DESCARGO DE RESPONSABILIDAD
+  ESTA HERRAMIENTA MODIFICA EL FIRMWARE (vBIOS) DE TU TARJETA GRAFICA.
+  USALA BAJO TU PROPIO RIESGO.
+
+  Una vBIOS incorrecta, corrupta o incompatible puede:
+    - Impedir que el equipo arranque o que de imagen.
+    - Dejar la tarjeta grafica inutilizable (brick).
+    - Estropear el hardware de forma permanente.
+    - Anular la garantia del fabricante.
+
+  Antes de flashear una vBIOS modificada, asegurate de tener:
+    - Una copia del ROM original.
+    - Un metodo de recuperacion (grafica integrada, segunda GPU o
+      programador de BIOS por hardware).
+
+  La aplicacion solo recalcula el checksum PCI de 8 bits (offset 0x21).
+  NO recalcula el CRC de 32 bits ni el hash de integridad UEFI, por lo
+  que una modificacion podria no pasar la validacion en algunos equipos.
+
+  El autor no se hace responsable de ningun dano, perdida de datos o
+  problema derivado del uso de esta herramienta. Si no entiendes lo que
+  haces, no la uses.
+"""
+
+
+def show_help(spanish: bool) -> None:
+    text = HELP_TEXT_ES if spanish else HELP_TEXT_EN
+    print(text.strip("\n"))
+
+
 def main() -> int:
     try:
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
@@ -820,10 +944,28 @@ def main() -> int:
     enable_ansi()
 
     parser = argparse.ArgumentParser(
-        description="Editor de consola de straps de memoria para vBIOS AMD AtomBIOS (R9 280X / Tahiti)."
+        prog="StrapEditor",
+        add_help=False,
+        description="Memory strap editor for AMD AtomBIOS VBIOS.",
     )
-    parser.add_argument("rom_path", nargs="?", help="Ruta al archivo .rom de la vBIOS")
+    parser.add_argument(
+        "-h", "-help", "--help",
+        action="store_true",
+        dest="show_help",
+        help="Show this help and exit / Muestra esta ayuda y sale.",
+    )
+    parser.add_argument(
+        "--es",
+        action="store_true",
+        dest="spanish",
+        help="Show the help in Spanish / Muestra la ayuda en espanol.",
+    )
+    parser.add_argument("rom_path", nargs="?", help="Path to the VBIOS .rom file")
     args = parser.parse_args()
+
+    if args.show_help or (args.spanish and not args.rom_path):
+        show_help(args.spanish)
+        return 0
 
     path = pick_rom(args.rom_path)
     if path is None:
