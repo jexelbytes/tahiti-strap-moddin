@@ -1,4 +1,9 @@
 # Byte-compiled / optimized / DLL files
+
+*test_bios
+*editor.bat
+*env
+
 __pycache__/
 *.py[codz]
 *$py.class
